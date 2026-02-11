@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sethffz HUD Premium</title>
+    <style>
+        :root {
+            --roxo: #a020f0;
+            --roxo-glow: rgba(160, 32, 240, 0.6);
+            --preto: #050505;
+            --card: rgba(15, 15, 15, 0.95);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+
+        body, html {
+            margin: 0; padding: 0; height: 100vh; width: 100vw;
+            background: var(--preto); color: white; font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+
+        #canvas { position: fixed; top: 0; left: 0; z-index: -1; opacity: 0.4; display: none; }
+        
+        /* Círculo FOV */
+        #fov-circle {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            border: 2px solid var(--roxo); border-radius: 50%;
+            pointer-events: none; display: none; box-shadow: 0 0 15px var(--roxo); z-index: 999;
+        }
+
+        /* --- TELA DE LOGIN --- */
+        #login-screen {
+            position: fixed; inset: 0; z-index: 1000;
+            background: radial-gradient(circle, #1a0033 0%, #000 100%);
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        .login-card {
+            width: 85%; padding: 30px; background: var(--card);
+            border: 1px solid var(--roxo); border-radius: 25px;
+            text-align: center; box-shadow: 0 0 25px var(--roxo-glow);
+        }
+
+        .field {
+            width: 100%; padding: 15px; background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(160, 32, 240, 0.2); border-radius: 12px;
+            color: white; font-size: 16px; margin: 10px 0;
+        }
+
+        /* --- PAINEL PRINCIPAL --- */
+        #main-panel { display: none; flex-direction: column; height: 100vh; }
+        .header { padding: 15px; text-align: center; border-bottom: 1px solid rgba(160,32,240,0.2); }
+        .header h1 { font-size: 18px; letter-spacing: 4px; color: var(--roxo); margin: 0; }
+
+        .tabs { display: flex; padding: 10px; gap: 8px; }
+        .tab-btn {
+            flex: 1; padding: 12px; background: rgba(160,32,240,0.05);
+            border: 1px solid var(--roxo); border-radius: 10px;
+            color: white; font-size: 10px; font-weight: bold;
+        }
+        .tab-btn.active { background: var(--roxo); box-shadow: 0 0 10px var(--roxo); }
+
+        .content { flex: 1; overflow-y: auto; padding: 10px 15px 120px 15px; }
+        .tab-page { display: none; }
+        .tab-page.active { display: block; }
+
+        .func-card {
+            background: rgba(255,255,255,0.03); border-radius: 15px;
+            padding: 15px; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-right: 2px solid transparent; transition: 0.3s;
+        }
+
+        /* Switch */
+        .switch { width: 42px; height: 22px; background: #333; border-radius: 20px; position: relative; }
+        .switch::after { content: ''; position: absolute; width: 18px; height: 18px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: .3s; }
+        input:checked + .switch { background: var(--roxo); }
+        input:checked + .switch::after { left: 22px; }
+
+        .sub-menu { margin-top: 10px; padding-left: 15px; border-left: 1px dashed var(--roxo); display: none; }
+
+        /* Botão Injetar */
+        .footer { position: fixed; bottom: 0; width: 100%; padding: 20px; background: linear-gradient(transparent, #000 60%); }
+        #btn-inject {
+            width: 100%; padding: 18px; border-radius: 50px;
+            border: 2px solid var(--roxo); background: rgba(0,0,0,0.9);
+            color: var(--roxo); font-weight: bold; letter-spacing: 2px;
+        }
+
+        /* Modais */
+        #alert-modal { display: none; position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,0.95); justify-content: center; align-items: center; }
+        #toast { position: fixed; top: 12%; left: 50%; transform: translateX(-50%); background: var(--roxo); padding: 10px 25px; border-radius: 20px; font-size: 11px; display: none; z-index: 3000; box-shadow: 0 0 15px var(--roxo); }
+    </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div id="fov-circle"></div>
+<div id="toast"></div>
+
+<div id="login-screen">
+    <div class="login-card">
+        <div style="color:var(--roxo); font-size:24px; margin-bottom:20px; letter-spacing:5px">SETHFFZ</div>
+        <div style="text-align:left">
+            <label style="font-size:11px; color:var(--roxo)">Usuário :</label>
+            <input type="text" class="field" value="Seth12" readonly>
+            <label style="font-size:11px; color:var(--roxo)">ativar Key 🔐</label>
+            <input type="text" id="key-display" class="field" placeholder="••••••••" readonly>
+            <input type="text" id="key-real" style="opacity:0; position:absolute; pointer-events:none;">
+        </div>
+        <button onclick="autenticar()" class="field" style="background:var(--roxo); border:none; font-weight:bold; color:white;">INICIAR</button>
+    </div>
+</div>
+
+<div id="main-panel">
+    <div class="header"><h1>Sethffz</h1></div>
+    <div class="tabs">
+        <button class="tab-btn active" onclick="setTab(event, 'combate')">Combate</button>
+        <button class="tab-btn" onclick="setTab(event, 'ultra')">Ultra</button>
+        <button class="tab-btn" onclick="setTab(event, 'perf')">Sistema</button>
+    </div>
+
+    <div class="content">
+        <div id="combate" class="tab-page active">
+            <div class="func-card">
+                <span>☑️ Aimbot</span>
+                <label><input type="checkbox" id="master-aim" hidden onchange="toggleAimbot(this)"><div class="switch"></div></label>
+            </div>
+            
+            <div id="aimbot-sub" class="sub-menu">
+                <div class="func-card hs-opt"><span>HS 50%</span><label><input type="checkbox" hidden onchange="selectHS(this, 'HS 50%')"><div class="switch"></div></label></div>
+                <div class="func-card hs-opt"><span>HS 40%</span><label><input type="checkbox" hidden onchange="selectHS(this, 'HS 40%')"><div class="switch"></div></label></div>
+                <div class="func-card hs-opt"><span>HS 30%</span><label><input type="checkbox" hidden onchange="selectHS(this, 'HS 30%')"><div class="switch"></div></label></div>
+                <div class="func-card hs-opt"><span>HS 20%</span><label><input type="checkbox" hidden onchange="selectHS(this, 'HS 20%')"><div class="switch"></div></label></div>
+            </div>
+
+            <div class="func-card"><span>☑️ No Recoil</span><label><input type="checkbox" hidden onchange="nt(this, 'No Recoil')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>☑️ Aim Lock</span><label><input type="checkbox" hidden onchange="nt(this, 'Aim Lock')"><div class="switch"></div></label></div>
+            
+            <div style="padding:15px; background:rgba(255,255,255,0.03); border-radius:15px">
+                <label style="font-size:12px">🎯 Aimbot Strong: <span id="v1">50</span></label>
+                <input type="range" style="width:100%; accent-color:var(--roxo)" oninput="updateStrong(this.value)">
+                <label style="font-size:12px; margin-top:10px; display:block">📐 Aim FOV: <span id="v2">50</span></label>
+                <input type="range" style="width:100%; accent-color:var(--roxo)" oninput="updateFOV(this.value)">
+            </div>
+        </div>
+
+        <div id="ultra" class="tab-page">
+            <div class="func-card"><span>Mira suave</span><label><input type="checkbox" hidden onchange="nt(this, 'Mira suave')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>Mira silenciosa</span><label><input type="checkbox" hidden onchange="nt(this, 'Mira silenciosa')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>Disparo automático</span><label><input type="checkbox" hidden onchange="nt(this, 'Auto Disparo')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>Verificação Visibilidade</span><label><input type="checkbox" hidden onchange="nt(this, 'Visibilidade')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>Ignorar Bots</span><label><input type="checkbox" hidden onchange="nt(this, 'Ignorar Bots')"><div class="switch"></div></label></div>
+        </div>
+
+        <div id="perf" class="tab-page">
+            <div class="func-card"><span>Modo desempenho</span><label><input type="checkbox" hidden onchange="nt(this, 'Modo Desempenho')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>Modo suave</span><label><input type="checkbox" hidden onchange="nt(this, 'Modo suave')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>No lag</span><label><input type="checkbox" hidden onchange="nt(this, 'No lag')"><div class="switch"></div></label></div>
+            <div class="func-card"><span>120 FPS</span><label><input type="checkbox" hidden onchange="nt(this, '120 FPS')"><div class="switch"></div></label></div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <button id="btn-inject" onclick="handleInject()">🔘 INJETAR AUXÍLIO</button>
+    </div>
+</div>
+
+<div id="alert-modal">
+    <div class="login-card" style="width:70%">
+        <p id="alert-msg" style="margin-bottom:20px"></p>
+        <button onclick="closeAlert()" style="background:var(--roxo); border:none; color:white; padding:10px 30px; border-radius:10px; font-weight:bold">ok</button>
+    </div>
+</div>
+
+<script>
+    const KEY_CERTA = "Sethffz";
+    let keyInput = "";
+    let ativo = false;
+
+    function vib(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+    // Key Logic
+    const dpy = document.getElementById('key-display');
+    const real = document.getElementById('key-real');
+    document.getElementById('login-screen').onclick = () => real.focus();
+
+    real.oninput = () => {
+        keyInput = real.value; vib(10);
+        if(keyInput.length > 0) {
+            let last = keyInput.slice(-1);
+            dpy.value = "*".repeat(keyInput.length - 1) + last;
+            setTimeout(() => { dpy.value = "*".repeat(keyInput.length); }, 1000);
+        } else { dpy.value = ""; }
+    };
+
+    function autenticar() {
+        vib(40);
+        if(keyInput === "") { showAlert("adicione a Key antes de prosseguir"); }
+        else if(keyInput === KEY_CERTA) {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-panel').style.display = 'flex';
+            document.getElementById('canvas').style.display = 'block';
+            initMatrix();
+        } else { showAlert("Key incorreta"); }
+    }
+
+    function showAlert(txt) { document.getElementById('alert-msg').innerText = txt; document.getElementById('alert-modal').style.display = 'flex'; }
+    function closeAlert() { vib(20); document.getElementById('alert-modal').style.display = 'none'; }
+
+    function nt(el, name) {
+        vib(50);
+        const t = document.getElementById('toast');
+        t.innerText = name + (el.checked ? " ativada" : " desativada");
+        t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 1500);
+    }
+
+    // Aimbot Filtering Logic
+    function toggleAimbot(el) {
+        nt(el, 'Aimbot');
+        const sub = document.getElementById('aimbot-sub');
+        sub.style.display = el.checked ? 'block' : 'none';
+        if(!el.checked) {
+            document.querySelectorAll('.hs-opt').forEach(opt => {
+                opt.style.display = 'flex';
+                opt.querySelector('input').checked = false;
+            });
+        }
+    }
+
+    function selectHS(el, name) {
+        nt(el, name);
+        const opts = document.querySelectorAll('.hs-opt');
+        if(el.checked) {
+            opts.forEach(opt => {
+                if(opt !== el.closest('.hs-opt')) opt.style.display = 'none';
+            });
+        } else {
+            opts.forEach(opt => opt.style.display = 'flex');
+        }
+    }
+
+    function updateStrong(v) {
+        vib(5); document.getElementById('v1').innerText = v;
+        const t = document.getElementById('toast');
+        t.innerText = "nível do aimbot foi alterado"; t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 800);
+    }
+
+    function updateFOV(v) {
+        vib(5); document.getElementById('v2').innerText = v;
+        const f = document.getElementById('fov-circle');
+        f.style.display = 'block';
+        f.style.width = v*2 + 'px'; f.style.height = v*2 + 'px';
+        clearTimeout(window.fT); window.fT = setTimeout(() => f.style.display = 'none', 2000);
+    }
+
+    function setTab(e, id) {
+        vib(20);
+        document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        e.currentTarget.classList.add('active');
+    }
+
+    function handleInject() {
+        vib(80);
+        const btn = document.getElementById('btn-inject');
+        btn.disabled = true; btn.innerText = "⏳ CARREGANDO...";
+        setTimeout(() => {
+            btn.disabled = false;
+            ativo = !ativo;
+            if(ativo) {
+                btn.innerText = "✅ AUXÍLIO ATIVO"; btn.style.background = "var(--roxo)"; btn.style.color = "white";
+                showAlert("auxílio injetado");
+                window.location.href = "intent://com.dts.freefireth/#Intent;scheme=freefire;package=com.dts.freefireth;end";
+            } else {
+                btn.innerText = "🔘 INJETAR AUXÍLIO"; btn.style.background = "rgba(0,0,0,0.9)"; btn.style.color = "var(--roxo)";
+                showAlert("auxílio desativado");
+            }
+        }, 5000);
+    }
+
+    function initMatrix() {
+        const c = document.getElementById('canvas');
+        const ctx = c.getContext('2d');
+        c.width = window.innerWidth; c.height = window.innerHeight;
+        const drops = Array(Math.floor(c.width / 20)).fill(1);
+        function draw() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.05)"; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.fillStyle = "#a020f0"; ctx.font = "15px arial";
+            drops.forEach((y, i) => {
+                ctx.fillText(String.fromCharCode(Math.random() * 128), i * 20, y * 20);
+                if (y * 20 > c.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            });
+        }
+        setInterval(draw, 35);
+    }
+</script>
+</body>
+</html>
